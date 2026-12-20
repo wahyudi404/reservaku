@@ -22,21 +22,54 @@ and bookings from one admin area.
 - **Your business identity** — business name, logo initials, description,
   address, WhatsApp number, cover photo, and opening hours are editable in
   Settings and update the customer site right away.
+- **Accounts & security** — username and password sign-in for the owner.
+  Permissions are enforced on the server.
 - **Dark mode** — light and dark themes, remembered on your device.
 
 ## Screenshots
 
-| Services | Booking |
-| --- | --- |
-| ![Reservaku services page](docs/screenshots/services.png) | ![Reservaku booking flow](docs/screenshots/booking.png) |
-| **My Bookings** | **Admin login** |
-| ![Reservaku my bookings lookup](docs/screenshots/my-bookings.png) | ![Reservaku admin login](docs/screenshots/login.png) |
-| **Dashboard** | **Calendar** |
-| ![Reservaku admin dashboard](docs/screenshots/dashboard.png) | ![Reservaku admin calendar](docs/screenshots/calendar.png) |
-| **Bookings** | **Settings** |
-| ![Reservaku admin bookings](docs/screenshots/bookings.png) | ![Reservaku admin settings](docs/screenshots/settings.png) |
-| **Dark mode** | |
-| ![Reservaku home page in dark mode](docs/screenshots/dark.png) | |
+<table>
+  <tr>
+    <th width="50%">Home</th>
+    <th width="50%">Services</th>
+  </tr>
+  <tr>
+    <td><img src="docs/screenshots/home.png" alt="Reservaku customer home page" width="100%"></td>
+    <td><img src="docs/screenshots/services.png" alt="Reservaku services page" width="100%"></td>
+  </tr>
+  <tr>
+    <th width="50%">Booking</th>
+    <th width="50%">My Bookings</th>
+  </tr>
+  <tr>
+    <td><img src="docs/screenshots/booking.png" alt="Reservaku booking flow" width="100%"></td>
+    <td><img src="docs/screenshots/my-bookings.png" alt="Reservaku my bookings lookup" width="100%"></td>
+  </tr>
+  <tr>
+    <th width="50%">Dashboard</th>
+    <th width="50%">Calendar</th>
+  </tr>
+  <tr>
+    <td><img src="docs/screenshots/dashboard.png" alt="Reservaku admin dashboard" width="100%"></td>
+    <td><img src="docs/screenshots/calendar.png" alt="Reservaku admin calendar" width="100%"></td>
+  </tr>
+  <tr>
+    <th width="50%">Bookings</th>
+    <th width="50%">Settings</th>
+  </tr>
+  <tr>
+    <td><img src="docs/screenshots/bookings.png" alt="Reservaku admin bookings" width="100%"></td>
+    <td><img src="docs/screenshots/settings.png" alt="Reservaku admin settings" width="100%"></td>
+  </tr>
+  <tr>
+    <th width="50%">Sign in</th>
+    <th width="50%">Dark mode</th>
+  </tr>
+  <tr>
+    <td><img src="docs/screenshots/login.png" alt="Reservaku admin sign-in screen" width="100%"></td>
+    <td><img src="docs/screenshots/dark.png" alt="Reservaku home page in dark mode" width="100%"></td>
+  </tr>
+</table>
 
 ## Tech stack
 
@@ -74,18 +107,14 @@ npm run db:seed
 npm run dev
 ```
 
-Open <http://localhost:3000>.
+Open <http://localhost:3000>. The owner signs in at
+<http://localhost:3000/admin> with the seeded admin account:
 
-### Admin login
+- Username: `admin`
+- Password: `admin`
 
-The owner signs in at <http://localhost:3000/admin>:
-
-- Username `admin`
-- Password `admin`
-
-Change the password in **Settings → Admin Account** after your first
-sign-in, then set your business name, services, and staff so customers can
-start booking.
+Change the admin password in Settings after the first sign in, then set
+your business name, services, and staff so customers can start booking.
 
 ## Production
 
@@ -98,24 +127,62 @@ npm run db:seed
 npm start
 ```
 
-Set `DATABASE_URL` to your production database and `TZ` to your business
-timezone (for example `Asia/Jakarta`) so opening hours and slot times
-match local time.
+The included `Dockerfile` does the same in a container and applies
+migrations on start. Serve the app over HTTPS in production so session
+cookies stay secure.
 
-## Tests
+## Environment variables
+
+| Variable        | Required | Description                                        |
+| --------------- | -------- | -------------------------------------------------- |
+| `DATABASE_URL`  | Yes      | PostgreSQL connection string used by Prisma.       |
+| `TZ`            | No       | Business timezone for opening hours and slot times. |
+| `POSTGRES_*`    | No       | Docker Compose database name/user/password/port.   |
+| `APP_PORT`      | No       | Host port for the app in Docker Compose (default 3000). |
+
+See [`.env.example`](.env.example). Never commit a real `.env` file.
+
+## Scripts
+
+| Script              | What it does                            |
+| ------------------- | --------------------------------------- |
+| `npm run dev`       | Start the development server            |
+| `npm run build`     | Build for production                    |
+| `npm start`         | Start the production server             |
+| `npm run lint`      | Lint with ESLint                        |
+| `npm run typecheck` | Type-check with TypeScript              |
+| `npm test`          | Run the Vitest suite                    |
+| `npm run db:migrate` | Create/apply migrations in development |
+| `npm run db:deploy` | Apply migrations in production          |
+| `npm run db:seed`   | Seed the initial setup and admin account |
+| `npm run db:studio` | Open Prisma Studio                      |
+
+## Project structure
+
+```text
+reservaku/
+├── src/
+│   ├── app/            # pages and API routes (App Router)
+│   ├── components/     # UI components
+│   └── lib/            # auth, bookings, slots, settings, db
+├── prisma/             # schema.prisma + migrations
+├── tests/              # Vitest unit and integration tests
+├── docs/screenshots/   # README screenshots
+├── docker-compose.yml
+├── Dockerfile
+└── .github/workflows/  # CI: lint, typecheck, test, build
+```
+
+## Testing
 
 ```bash
 npm test
 ```
 
-Slot-generation tests run anywhere. Booking integration tests need a
-throwaway PostgreSQL database:
-
-```bash
-RUN_DB_TESTS=1 DATABASE_URL="postgresql://reservaku:reservaku@localhost:5432/reservaku" npm test
-```
+The slot-generation tests run anywhere. The booking integration tests
+need a throwaway PostgreSQL database and run in CI on every push.
 
 ## License
 
-MIT. Service photos in the screenshots are from
+[MIT](LICENSE) © Wahyudi. Service photos in the screenshots are from
 [Unsplash](https://unsplash.com).

@@ -120,16 +120,16 @@ export function AdminClient({
                   {settings.businessName}
                 </span>
                 <span
-                  className="block text-[11px]"
+                  className="block truncate text-[11px]"
                   style={{ color: "var(--dim)" }}
                 >
                   Reservaku Admin · {username}
                 </span>
               </span>
             </div>
-            <div className="flex items-center gap-2">
+            <div className="flex flex-none items-center gap-2">
               <ThemeToggle />
-              <Link href="/" className="btn-ghost hidden md:inline-flex">
+              <Link href="/" className="btn-ghost hide-mobile">
                 <ExternalLinkIcon size={16} />
                 View Site
               </Link>
@@ -137,6 +137,7 @@ export function AdminClient({
                 href="/"
                 className="icon-btn hide-desktop"
                 aria-label="View customer site"
+                title="View Site"
               >
                 <ExternalLinkIcon size={18} />
               </Link>

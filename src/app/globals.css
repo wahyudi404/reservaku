@@ -228,6 +228,7 @@ select.field { appearance: none; }
 
 @media (max-width: 767px) {
   .pill-nav-desktop { display: none; }
+  .hide-mobile { display: none; }
 }
 @media (min-width: 768px) {
   .hide-desktop { display: none; }

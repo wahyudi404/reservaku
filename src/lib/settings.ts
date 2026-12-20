@@ -7,19 +7,35 @@ import { hashPassword } from "./auth";
  * Runs lazily so a fresh database works on first open; `npm run db:seed`
  * does the same thing explicitly.
  */
-export async function ensureDefaults() {
-  const [settings, adminCount, hourCount] = await Promise.all([
-    prisma.businessSettings.findUnique({ where: { id: 1 } }),
+// Concurrent first requests (e.g. getSettings + getOpeningHours in parallel
+// on a fresh database) share one in-flight run instead of racing to create
+// the same default rows. The writes below are also idempotent, so parallel
+// runs in separate processes cannot fail on unique constraints either.
+let ensureInFlight: Promise<void> | null = null;
+
+export function ensureDefaults(): Promise<void> {
+  ensureInFlight ??= createDefaults().finally(() => {
+    ensureInFlight = null;
+  });
+  return ensureInFlight;
+}
+
+async function createDefaults() {
+  const [adminCount, hourCount] = await Promise.all([
     prisma.adminUser.count(),
     prisma.openingHour.count(),
   ]);
 
-  if (!settings) {
-    await prisma.businessSettings.create({ data: { id: 1 } });
-  }
+  await prisma.businessSettings.upsert({
+    where: { id: 1 },
+    update: {},
+    create: { id: 1 },
+  });
   if (adminCount === 0) {
-    await prisma.adminUser.create({
-      data: { username: "admin", passwordHash: await hashPassword("admin") },
+    await prisma.adminUser.upsert({
+      where: { username: "admin" },
+      update: {},
+      create: { username: "admin", passwordHash: await hashPassword("admin") },
     });
   }
   if (hourCount === 0) {
@@ -30,6 +46,7 @@ export async function ensureDefaults() {
         closeMin: 20 * 60,
         closed: dayOfWeek === 0,
       })),
+      skipDuplicates: true,
     });
   }
 }

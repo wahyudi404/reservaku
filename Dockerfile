@@ -13,6 +13,14 @@ COPY . .
 ENV NEXT_TELEMETRY_DISABLED=1
 RUN npm run build
 
+# Isolated Prisma CLI install (same version as package.json) so the runner
+# can apply migrations on start. Copying node_modules/prisma piecemeal from
+# the builder misses the CLI's .wasm files and transitive dependencies
+# (e.g. @prisma/config), which crashes `prisma migrate deploy`.
+FROM node:22-alpine AS prisma-cli
+WORKDIR /opt/prisma-cli
+RUN npm install --no-save prisma@6.19.3 && npm cache clean --force
+
 FROM node:22-alpine AS runner
 WORKDIR /app
 ENV NODE_ENV=production
@@ -22,13 +30,10 @@ RUN addgroup --system --gid 1001 nodejs \
 COPY --from=builder /app/public ./public
 COPY --from=builder --chown=nextjs:nodejs /app/.next/standalone ./
 COPY --from=builder --chown=nextjs:nodejs /app/.next/static ./.next/static
-# Prisma CLI + schema so the container can apply migrations on start.
 COPY --from=builder --chown=nextjs:nodejs /app/prisma ./prisma
-COPY --from=builder --chown=nextjs:nodejs /app/node_modules/prisma ./node_modules/prisma
-COPY --from=builder --chown=nextjs:nodejs /app/node_modules/@prisma ./node_modules/@prisma
-COPY --from=builder --chown=nextjs:nodejs /app/node_modules/.bin/prisma ./node_modules/.bin/prisma
+COPY --from=prisma-cli /opt/prisma-cli/node_modules /opt/prisma-cli/node_modules
 USER nextjs
 EXPOSE 3000
 ENV PORT=3000
 ENV HOSTNAME="0.0.0.0"
-CMD ["sh", "-c", "npx prisma migrate deploy && node server.js"]
+CMD ["sh", "-c", "node /opt/prisma-cli/node_modules/prisma/build/index.js migrate deploy && node server.js"]

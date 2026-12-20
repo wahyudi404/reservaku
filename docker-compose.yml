@@ -1,0 +1,32 @@
+services:
+  db:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-reservaku}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-reservaku}
+      POSTGRES_DB: ${POSTGRES_DB:-reservaku}
+    ports:
+      - "${POSTGRES_PORT:-5432}:5432"
+    volumes:
+      - reservaku-db:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER:-reservaku}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  app:
+    build: .
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      TZ: ${TZ:-Asia/Jakarta}
+      DATABASE_URL: postgresql://${POSTGRES_USER:-reservaku}:${POSTGRES_PASSWORD:-reservaku}@db:5432/${POSTGRES_DB:-reservaku}?schema=public
+    ports:
+      - "${APP_PORT:-3000}:3000"
+
+volumes:
+  reservaku-db:

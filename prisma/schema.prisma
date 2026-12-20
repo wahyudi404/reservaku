@@ -1,0 +1,152 @@
+// Reservaku database schema.
+//
+// One installation serves one service business. The business owner is the
+// single admin; customers book without an account and manage their booking
+// with a booking code plus their WhatsApp number.
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum BookingStatus {
+  PENDING
+  CONFIRMED
+  COMPLETED
+  CANCELLED
+  NO_SHOW
+}
+
+model AdminUser {
+  id           Int       @id @default(autoincrement())
+  username     String    @unique
+  passwordHash String    @map("password_hash")
+  createdAt    DateTime  @default(now()) @map("created_at")
+  sessions     Session[]
+
+  @@map("admin_users")
+}
+
+model Session {
+  id        Int       @id @default(autoincrement())
+  tokenHash String    @unique @map("token_hash")
+  userId    Int       @map("user_id")
+  user      AdminUser @relation(fields: [userId], references: [id], onDelete: Cascade)
+  expiresAt DateTime  @map("expires_at")
+  createdAt DateTime  @default(now()) @map("created_at")
+
+  @@index([userId])
+  @@map("sessions")
+}
+
+/// Singleton row (id = 1) with the business identity shown to customers.
+/// Everything here is editable in Settings and reflected on the public site.
+model BusinessSettings {
+  id             Int    @id @default(1)
+  businessName   String @default("Reservaku") @map("business_name")
+  logoInitial    String @default("R") @map("logo_initial")
+  description    String @default("")
+  address        String @default("")
+  whatsapp       String @default("")
+  coverImageUrl  String @default("") @map("cover_image_url")
+  slotIntervalMin Int   @default(30) @map("slot_interval_min")
+  bufferMin      Int    @default(10) @map("buffer_min")
+  minLeadMin     Int    @default(60) @map("min_lead_min")
+  maxAdvanceDays Int    @default(30) @map("max_advance_days")
+  allowCancel    Boolean @default(true) @map("allow_cancel")
+
+  @@map("business_settings")
+}
+
+/// Opening hours per weekday. dayOfWeek: 0 = Sunday … 6 = Saturday.
+/// Minutes are counted from midnight in the business's local time.
+model OpeningHour {
+  dayOfWeek Int     @id @map("day_of_week")
+  openMin   Int     @default(540) @map("open_min")
+  closeMin  Int     @default(1200) @map("close_min")
+  closed    Boolean @default(false)
+
+  @@map("opening_hours")
+}
+
+model Service {
+  id          Int       @id @default(autoincrement())
+  name        String
+  description String    @default("")
+  price       Int       @default(0)
+  durationMin Int       @default(30) @map("duration_min")
+  bufferMin   Int?      @map("buffer_min")
+  imageUrl    String    @default("") @map("image_url")
+  active      Boolean   @default(true)
+  sortOrder   Int       @default(0) @map("sort_order")
+  createdAt   DateTime  @default(now()) @map("created_at")
+  bookings    Booking[]
+
+  @@map("services")
+}
+
+model Staff {
+  id        Int           @id @default(autoincrement())
+  name      String
+  role      String        @default("")
+  active    Boolean       @default(true)
+  createdAt DateTime      @default(now()) @map("created_at")
+  hours     StaffHour[]
+  daysOff   StaffDayOff[]
+  bookings  Booking[]
+
+  @@map("staff")
+}
+
+model StaffHour {
+  id        Int     @id @default(autoincrement())
+  staffId   Int     @map("staff_id")
+  staff     Staff   @relation(fields: [staffId], references: [id], onDelete: Cascade)
+  dayOfWeek Int     @map("day_of_week")
+  startMin  Int     @default(540) @map("start_min")
+  endMin    Int     @default(1200) @map("end_min")
+  off       Boolean @default(false)
+
+  @@unique([staffId, dayOfWeek])
+  @@map("staff_hours")
+}
+
+model StaffDayOff {
+  id      Int      @id @default(autoincrement())
+  staffId Int      @map("staff_id")
+  staff   Staff    @relation(fields: [staffId], references: [id], onDelete: Cascade)
+  date    DateTime @db.Date
+
+  @@unique([staffId, date])
+  @@map("staff_days_off")
+}
+
+model Booking {
+  id           Int           @id @default(autoincrement())
+  code         String        @unique
+  serviceId    Int           @map("service_id")
+  service      Service       @relation(fields: [serviceId], references: [id])
+  staffId      Int           @map("staff_id")
+  staff        Staff         @relation(fields: [staffId], references: [id])
+  customerName String        @map("customer_name")
+  whatsapp     String
+  notes        String        @default("")
+  /// Local wall-clock start/end stored as UTC timestamps so slot maths is
+  /// timezone-free; the date part is the booking day.
+  startsAt     DateTime      @map("starts_at")
+  endsAt       DateTime      @map("ends_at")
+  price        Int           @default(0)
+  status       BookingStatus @default(PENDING)
+  source       String        @default("online")
+  createdAt    DateTime      @default(now()) @map("created_at")
+  updatedAt    DateTime      @updatedAt @map("updated_at")
+
+  @@index([staffId, startsAt])
+  @@index([startsAt])
+  @@index([whatsapp])
+  @@map("bookings")
+}
